@@ -1,3 +1,13 @@
+using System;
+using System.IO;
+using System.Windows.Forms;
+using System.Diagnostics;
+using System.Security.Principal;
+using Microsoft.Win32;
+
+Application.EnableVisualStyles();
+Application.Run(new MainForm());
+
 using System.Diagnostics;
 using System.Security.Principal;
 using Microsoft.Win32;
