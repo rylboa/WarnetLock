@@ -5,7 +5,13 @@
     <UseWindowsForms>true</UseWindowsForms>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <ApplicationManifest>app.manifest</ApplicationManifest>
     <AssemblyName>WarnetLock</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Remove="KioskGuard\**\*.cs" />
+    <None Remove="KioskGuard\**\*" />
+    <Content Remove="KioskGuard\**\*" />
+  </ItemGroup>
 </Project>
