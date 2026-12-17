@@ -9,7 +9,7 @@ Application.Run(new GuardForm());
 class GuardForm : Form
 {
     const string Url = "https://www.youtube.com/";
-    const string EdgePath = @"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe";
+    const string EdgePath = @"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe";
     Process? edge;
     IntPtr hookId = IntPtr.Zero;
     LowLevelKeyboardProc proc;
