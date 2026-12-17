@@ -8,13 +8,6 @@ using Microsoft.Win32;
 Application.EnableVisualStyles();
 Application.Run(new MainForm());
 
-using System.Diagnostics;
-using System.Security.Principal;
-using Microsoft.Win32;
-
-Application.EnableVisualStyles();
-Application.Run(new MainForm());
-
 class MainForm : Form
 {
     ComboBox cmbUser = new() { Left = 20, Top = 20, Width = 260, DropDownStyle = ComboBoxStyle.DropDownList };
@@ -52,24 +45,20 @@ class MainForm : Form
 
         try
         {
-            // Coba load hive. Kalau user lagi login, hive gagal di-load,
-            // artinya kita pakai HKU\<SID> yang sudah ke-load.
             bool loaded = Run("reg", $"load HKU\\{mount} \"{hivePath}\"") == 0;
             string root = loaded ? $@"HKEY_USERS\{mount}" : GetLoggedInRoot(user);
-            if (root == "") throw new Exception("User tidak ditemukan / sedang login tapi SID tidak ketemu. Logout dulu user-nya.");
+            if (root == "") throw new Exception("User tidak ditemukan. Logout dulu user-nya, lalu coba lagi.");
 
             Set(root, @"Software\Microsoft\Windows\CurrentVersion\Policies\System", "DisableTaskMgr", lockUser);
             Set(root, @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer", "NoControlPanel", lockUser);
-            Set(root, @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer", "NoClose", lockUser); // Hilangkan Shutdown/Restart/Sleep
+            Set(root, @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer", "NoClose", lockUser);
             Set(root, @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer", "NoLogoff", lockUser);
             Set(root, @"Software\Policies\Microsoft\Windows\System", "DisableCMD", lockUser, lockUser ? 2 : 0);
-            // 2 = CMD + .bat/.cmd diblokir total
-
-            // Blokir PowerShell + CMD lewat DisallowRun
-            string disallow = $@"{root}\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\DisallowRun";
             Set(root, @"Software\Microsoft\Windows\CurrentVersion\Policies\Explorer", "DisallowRun", lockUser);
+
             if (lockUser)
             {
+                string disallow = $@"{root}\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\DisallowRun";
                 Registry.SetValue(disallow, "1", "powershell.exe");
                 Registry.SetValue(disallow, "2", "powershell_ise.exe");
                 Registry.SetValue(disallow, "3", "pwsh.exe");
@@ -77,15 +66,10 @@ class MainForm : Form
                 Registry.SetValue(disallow, "5", "WindowsTerminal.exe");
                 Registry.SetValue(disallow, "6", "regedit.exe");
             }
-            else
-            {
-                using var key = Registry.CurrentUser; // placeholder biar gak error
-                try { Registry.Users.DeleteSubKeyTree($@"{mount}\Software\Microsoft\Windows\CurrentVersion\Policies\Explorer\DisallowRun", false); } catch { }
-            }
 
             if (loaded) Run("reg", $"unload HKU\\{mount}");
             lbl.Text = lockUser
-                ? $"User '{user}' TERKUNCI.\nLogout/login ulang user itu biar efeknya jalan."
+                ? $"User '{user}' TERKUNCI.\nLogout/login ulang user itu."
                 : $"User '{user}' DIBUKA.\nLogout/login ulang user itu.";
         }
         catch (Exception ex)
