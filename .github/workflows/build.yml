@@ -21,29 +21,36 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Publish WarnetLock
-        run: >
-          dotnet publish WarnetLock.csproj -c Release -r win-x64
-          --self-contained true -p:PublishSingleFile=true
-          -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+        shell: pwsh
+        run: |
+          $proj = Get-ChildItem -Recurse -Filter WarnetLock.csproj | Select-Object -First 1
+          dotnet publish $proj.FullName -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/WarnetLock
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Publish KioskGuard
-        run: >
-          dotnet publish KioskGuard/KioskGuard.csproj -c Release -r win-x64
-          --self-contained true -p:PublishSingleFile=true
-          -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+        shell: pwsh
+        run: |
+          $proj = Get-ChildItem -Recurse -Filter KioskGuard.csproj | Select-Object -First 1
+          if (-not $proj) { throw "KioskGuard.csproj tidak ketemu!" }
+          dotnet publish $proj.FullName -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o publish/KioskGuard
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Cek isi publish
+        shell: pwsh
+        run: Get-ChildItem -Recurse publish -Filter *.exe | Select-Object FullName, Length
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: WarnetLock-win-x64
           path: |
-            publish/WarnetLock.exe
-            publish/KioskGuard.exe
+            publish/WarnetLock/WarnetLock.exe
+            publish/KioskGuard/KioskGuard.exe
 
       - name: Create Release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            publish/WarnetLock.exe
-            publish/KioskGuard.exe
+            publish/WarnetLock/WarnetLock.exe
+            publish/KioskGuard/KioskGuard.exe
