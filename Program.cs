@@ -3,6 +3,8 @@ using System.IO;
 using System.Windows.Forms;
 using System.Diagnostics;
 using System.Security.Principal;
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.Win32;
 
 Application.EnableVisualStyles();
@@ -13,12 +15,15 @@ class MainForm : Form
     ComboBox cmbUser = new() { Left = 20, Top = 20, Width = 260, DropDownStyle = ComboBoxStyle.DropDownList };
     Button btnLock = new() { Text = "LOCK USER", Left = 20, Top = 60, Width = 125, Height = 40 };
     Button btnUnlock = new() { Text = "UNLOCK", Left = 155, Top = 60, Width = 125, Height = 40 };
-    Label lbl = new() { Left = 20, Top = 115, Width = 260, Height = 60 };
+    Button btnPass = new() { Text = "Ganti Password", Left = 20, Top = 110, Width = 260, Height = 30 };
+    Label lbl = new() { Left = 20, Top = 150, Width = 260, Height = 50 };
+
+    const string RegPath = @"HKEY_LOCAL_MACHINE\Software\WarnetLock";
 
     public MainForm()
     {
         Text = "WarnetLock - Proteksi User";
-        Width = 320; Height = 220;
+        Width = 320; Height = 250;
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = false;
 
@@ -31,9 +36,78 @@ class MainForm : Form
         }
         if (cmbUser.Items.Count > 0) cmbUser.SelectedIndex = 0;
 
-        btnLock.Click += (_, _) => Apply(true);
-        btnUnlock.Click += (_, _) => Apply(false);
-        Controls.AddRange(new Control[] { cmbUser, btnLock, btnUnlock, lbl });
+        btnLock.Click += (_, _) => { if (CheckPassword()) Apply(true); };
+        btnUnlock.Click += (_, _) => { if (CheckPassword()) Apply(false); };
+        btnPass.Click += (_, _) => ChangePassword();
+        Controls.AddRange(new Control[] { cmbUser, btnLock, btnUnlock, btnPass, lbl });
+
+        // Pertama kali jalan: belum ada password, paksa buat dulu
+        if (Registry.GetValue(RegPath, "PasswordHash", null) == null)
+        {
+            MessageBox.Show("Pertama kali jalan. Buat password admin dulu.", "WarnetLock");
+            if (!SetNewPassword()) Close();
+        }
+    }
+
+    string Hash(string pass)
+    {
+        using var sha = SHA256.Create();
+        byte[] bytes = sha.ComputeHash(Encoding.UTF8.GetBytes("WarnetLockSalt_" + pass));
+        return Convert.ToHexString(bytes);
+    }
+
+    bool CheckPassword()
+    {
+        string? saved = Registry.GetValue(RegPath, "PasswordHash", null)?.ToString();
+        if (saved == null) return SetNewPassword();
+
+        string? input = PromptPassword("Masukkan Password Admin");
+        if (input == null) return false;
+        if (Hash(input) == saved) return true;
+
+        MessageBox.Show("Password salah!", "WarnetLock", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        return false;
+    }
+
+    bool SetNewPassword()
+    {
+        string? p1 = PromptPassword("Buat Password Baru (min. 4 karakter)");
+        if (string.IsNullOrEmpty(p1) || p1.Length < 4)
+        {
+            MessageBox.Show("Password minimal 4 karakter.", "WarnetLock");
+            return false;
+        }
+        string? p2 = PromptPassword("Ulangi Password Baru");
+        if (p1 != p2)
+        {
+            MessageBox.Show("Password tidak sama!", "WarnetLock", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            return false;
+        }
+        Registry.SetValue(RegPath, "PasswordHash", Hash(p1));
+        MessageBox.Show("Password tersimpan. JANGAN SAMPAI LUPA!", "WarnetLock");
+        return true;
+    }
+
+    void ChangePassword()
+    {
+        if (CheckPassword()) SetNewPassword();
+    }
+
+    string? PromptPassword(string title)
+    {
+        using var f = new Form
+        {
+            Text = title, Width = 320, Height = 160,
+            FormBorderStyle = FormBorderStyle.FixedDialog,
+            StartPosition = FormStartPosition.CenterParent,
+            MaximizeBox = false, MinimizeBox = false
+        };
+        var txt = new TextBox { Left = 20, Top = 20, Width = 260, UseSystemPasswordChar = true };
+        var ok = new Button { Text = "OK", Left = 115, Top = 60, Width = 80, DialogResult = DialogResult.OK };
+        var cancel = new Button { Text = "Batal", Left = 200, Top = 60, Width = 80, DialogResult = DialogResult.Cancel };
+        f.Controls.AddRange(new Control[] { txt, ok, cancel });
+        f.AcceptButton = ok; f.CancelButton = cancel;
+        return f.ShowDialog(this) == DialogResult.OK ? txt.Text : null;
     }
 
     void Apply(bool lockUser)
