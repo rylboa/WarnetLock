@@ -1,0 +1,39 @@
+name: Release WarnetLock
+
+on:
+  push:
+    tags:
+      - "warnetlock-v*"
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Publish WarnetLock
+        run: >
+          dotnet publish WarnetLock.csproj -c Release -r win-x64
+          --self-contained true -p:PublishSingleFile=true
+          -p:IncludeNativeLibrariesForSelfExtract=true -o publish
+
+      - name: Zip
+        shell: pwsh
+        run: |
+          $versi = "${{ github.ref_name }}".Replace("warnetlock-", "")
+          Copy-Item README-WarnetLock.md publish/README.md
+          Compress-Archive -Path publish/WarnetLock.exe, publish/README.md -DestinationPath "WarnetLock-$versi-win-x64.zip"
+
+      - name: Buat Release
+        uses: softprops/action-gh-release@v2
+        with:
+          name: WarnetLock ${{ github.ref_name }}
+          files: WarnetLock-*-win-x64.zip
+          generate_release_notes: true
